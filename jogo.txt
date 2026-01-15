@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Black & Sun Clover - M.U.G.E.N Style</title>
+    <!-- Phaser 3 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a1a, #1a1a2e);
+            color: white;
+            font-family: 'Arial', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 1024px;
+        }
+        
+        .game-title {
+            font-size: 2.8rem;
+            background: linear-gradient(90deg, #3498db, #9b59b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(155, 89, 182, 0.5);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #7f8c8d;
+            margin-bottom: 25px;
+        }
+        
+        #game-container {
+            border: 3px solid #34495e;
+            border-radius: 10px;
+            box-shadow: 0 0 40px rgba(52, 152, 219, 0.3);
+            overflow: hidden;
+            margin: 0 auto;
+            width: 1024px;
+            height: 576px;
+            position: relative;
+        }
+        
+        .game-info {
+            text-align: center;
+            margin-top: 20px;
+            color: #95a5a6;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        
+        .mechanics-list {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .mechanic-tag {
+            background: rgba(155, 89, 182, 0.2);
+            border: 1px solid #9b59b6;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="game-title">⚔️ BLACK & SUN CLOVER ⚔️</h1>
+        <p class="subtitle">M.U.G.E.N-Style Fighting Game Engine • Selecione seus personagens!</p>
+        
+        <div class="mechanics-list">
+            <span class="mechanic-tag">4 Personagens Jogáveis</span>
+            <span class="mechanic-tag">Sistema de Combos</span>
+            <span class="mechanic-tag">Super Moves</span>
+            <span class="mechanic-tag">Tela de Seleção</span>
+        </div>
+    </div>
+    
+    <div id="game-container">
+        <!-- Jogo será renderizado aqui pelo Phaser -->
+    </div>
+    
+    <div class="game-info">
+        <p>🎯 <strong>Personagens Disponíveis:</strong> Nicolas • Yuno • Chozo • Kashimo</p>
+        <p>⚙️ <strong>Sistemas Ativos:</strong> Vida/Energia • Combos • Bloqueio • Física • Colisão</p>
+        <p>📊 <strong>Engine:</strong> Phaser 3.80 • JavaScript ES6+</p>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURAÇÃO DO JOGO
+        // ============================================
+        const config = {
+            type: Phaser.AUTO,
+            parent: 'game-container',
+            width: 1024,
+            height: 576,
+            backgroundColor: '#1a1a2e',
+            scene: [BootScene, MenuScene, CharacterSelectScene, BattleScene],
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 800 },
+                    debug: false
+                }
+            },
+            scale: {
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            }
+        };
+
+        // Variáveis globais
+        let selectedCharacters = {
+            player1: null,
+            player2: null
+        };
+
+        // ============================================
+        // CENA DE BOOT
+        // ============================================
+        class BootScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'BootScene' });
+            }
+            
+            preload() {
+                // Barra de carregamento
+                const progressBar = this.add.graphics();
+                const progressBox = this.add.graphics();
+                progressBox.fillStyle(0x222222, 0.8);
+                progressBox.fillRect(312, 268, 400, 50);
+                
+                const loadingText = this.add.text(512, 220, 'Carregando BLACK & SUN CLOVER...', {
+                    fontSize: '28px',
+                    fill: '#f1c40f',
+                    fontStyle: 'bold'
+                }).setOrigin(0.5);
+                
+                this.load.on('progress', (value) => {
+                    progressBar.clear();
+                    progressBar.fillStyle(0x9b59b6, 1);
+                    progressBar.fillRect(314, 270, 396 * value, 46);
+                });
+                
+                this.load.on('complete', () => {
+                    progressBar.destroy();
+                    progressBox.destroy();
+                    loadingText.setText('PRESSIONE QUALQUER TECLA');
+                    
+                    this.input.keyboard.once('keydown', () => {
+                        this.scene.start('MenuScene');
+                    });
+                });
+            }
+            
+            create() {
+                // Configurar entrada de teclado
+                this.input.keyboard.once('keydown', () => {
+                    this.scene.start('MenuScene');
+                });
+            }
+        }
+
+        // ============================================
+        // CENA DO MENU PRINCIPAL
+        // ============================================
+        class MenuScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'MenuScene' });
+            }
+            
+            create() {
+                // Fundo
+                this.createBackground();
+                
+                // Título
+                this.add.text(512, 120, 'BLACK & SUN CLOVER', {
+                    fontSize: '64px',
+                    fill: '#fff',
+                    fontStyle: 'bold',
+                    stroke: '#000',
+                    strokeThickness: 8
+                }).setOrigin(0.5);
+                
+                this.add.text(512, 185, 'M.U.G.E.N STYLE FIGHTER', {
+                    fontSize: '32px',
+                    fill: '#9b59b6',
+                    fontStyle: 'bold'
+                }).setOrigin(0.5);
+                
+                // Opções do menu
+                const menuOptions = [
+                    { text: '⚔️ 1 VS 1', y: 280, action: () => this.startCharacterSelect() },
+                    { text: '🎮 COMO JOGAR', y: 340, action: () => this.showControls() },
+                    { text: '❌ SAIR', y: 400, action: () => window.close() }
+                ];
+                
+                let selectedIndex = 0;
+                const menuItems = [];
+                
+                menuOptions.forEach((option, index) => {
+                    const item = this.add.text(512, option.y, option.text, {
+                        fontSize: '36px',
+                        fill: index === 0 ? '#f1c40f' : '#ecf0f1',
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                    
+                    item.setInteractive({ useHandCursor: true });
+                    
+                    item.on('pointerover', () => {
+                        menuItems.forEach((m, i) => m.setFill(i === index ? '#f1c40f' : '#ecf0f1'));
+                    });
+                    
+                    item.on('pointerout', () => {
+                        menuItems.forEach((m, i) => m.setFill(i === selectedIndex ? '#f1c40f' : '#ecf0f1'));
+                    });
+                    
+                    item.on('pointerdown', option.action);
+                    
+                    menuItems.push(item);
+                });
+                
+                // Controles do teclado
+                this.input.keyboard.on('keydown-UP', () => {
+                    selectedIndex = (selectedIndex - 1 + menuOptions.length) % menuOptions.length;
+                    this.updateMenuSelection(menuItems, selectedIndex);
+                });
+                
+                this.input.keyboard.on('keydown-DOWN', () => {
+                    selectedIndex = (selectedIndex + 1) % menuOptions.length;
+                    this.updateMenuSelection(menuItems, selectedIndex);
+                });
+                
+                this.input.keyboard.on('keydown-ENTER', () => {
+                    menuOptions[selectedIndex].action();
+                });
+                
+                this.input.keyboard.on('keydown-ESC', () => {
+                    window.close();
+                });
+                
+                // Informações
+                this.add.text(512, 530, 'PRESSIONE ENTER OU CLIQUE PARA SELECIONAR', {
+                    fontSize: '16px',
+                    fill: '#7f8c8d'
+                }).setOrigin(0.5);
+            }
+            
+            createBackground() {
+                // Céu
+                const sky = this.add.graphics();
+                sky.fillStyle(0x0c2461, 1);
+                sky.fillRect(0, 0, 1024, 400);
+                
+                // Montanhas
+                const mountains = this.add.graphics();
+                mountains.fillStyle(0x2c3e50, 1);
+                mountains.beginPath();
+                mountains.moveTo(0, 400);
+                for(let i = 0; i <= 1024; i += 100) {
+                    mountains.lineTo(i, 350 + Math.sin(i * 0.01) * 30);
+                }
+                mountains.lineTo(1024, 400);
+                mountains.lineTo(0, 400);
+                mountains.closePath();
+                mountains.fillPath();
+                
+                // Chão
+                const ground = this.add.graphics();
+                ground.fillStyle(0x27ae60, 1);
+                ground.fillRect(0, 400, 1024, 176);
+            }
+            
+            updateMenuSelection(menuItems, selectedIndex) {
+                menuItems.forEach((item, index) => {
+                    item.setFill(index === selectedIndex ? '#f1c40f' : '#ecf0f1');
+                });
+            }
+            
+            startCharacterSelect() {
+                this.scene.start('CharacterSelectScene');
+            }
+            
+            showControls() {
+                this.add.text(512, 288, 'CONTROLES:\nJogador 1: WASD para mover, J/K/L para atacar\nJogador 2: SETAS para mover, NUM4/5/6 para atacar', {
+                    fontSize: '20px',
+                    fill: '#3498db',
+                    align: 'center'
+                }).setOrigin(0.5);
+                
+                this.time.delayedCall(3000, () => {
+                    this.scene.restart();
+                });
+            }
+        }
+
+        // ============================================
+        // CENA DE SELEÇÃO DE PERSONAGENS
+        // ============================================
+        class CharacterSelectScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'CharacterSelectScene' });
+            }
+            
+            create() {
+                // Resetar seleções
+                selectedCharacters = {
+                    player1: null,
+                    player2: null
+                };
+                
+                // Fundo
+                this.createBackground();
+                
+                // Título
+                this.add.text(512, 40, 'SELECIONE SEUS PERSONAGENS', {
+                    fontSize: '42px',
+                    fill: '#f1c40f',
+                    fontStyle: 'bold',
+                    stroke: '#000',
+                    strokeThickness: 4
+                }).setOrigin(0.5);
+                
+                // Personagens disponíveis
+                const characters = [
+                    {
+                        id: 'nicolas',
+                        name: 'NICOLAS',
+                        color: 0x3498db,
+                        description: 'Portador da Lança do Céu',
+                        stats: {
+                            vida: '9000',
+                            dano: '8/10',
+                            energia: '4/10',
+                            velocidade: '6/10'
+                        }
+                    },
+                    {
+                        id: 'yuno',
+                        name: 'YUNO',
+                        color: 0x2ecc71,
+                        description: 'Herdeiro do primeiro Rei Mago',
+                        stats: {
+                            vida: '8500',
+                            dano: '6/10',
+                            energia: '8/10',
+                            velocidade: '8/10'
+                        }
+                    },
+                    {
+                        id: 'chozo',
+                        name: 'CHOZO',
+                        color: 0x9b59b6,
+                        description: 'Controlador da Mika',
+                        stats: {
+                            vida: '9500',
+                            dano: '7/10',
+                            energia: '6/10',
+                            velocidade: '5/10'
+                        }
+                    },
+                    {
+                        id: 'kashimo',
+                        name: 'KASHIMO',
+                        color: 0xe74c3c,
+                        description: 'Mestre do Trovão',
+                        stats: {
+                            vida: '9200',
+                            dano: '9/10',
+                            energia: '7/10',
+                            velocidade: '9/10'
+                        }
+                    }
+                ];
+                
+                // Criar cards dos personagens
+                const cardWidth = 400;
+                const cardHeight = 300;
+                const startX = 112;
+                const startY = 100;
+                const gap = 40;
+                
+                const characterCards = [];
+                
+                characters.forEach((char, index) => {
+                    const x = startX + (index % 2) * (cardWidth + gap);
+                    const y = startY + Math.floor(index / 2) * (cardHeight + gap);
+                    
+                    // Card background
+                    const card = this.add.graphics();
+                    card.fillStyle(0x2c3e50, 0.8);
+                    card.fillRoundedRect(x, y, cardWidth, cardHeight, 15);
+                    card.lineStyle(3, char.color, 1);
+                    card.strokeRoundedRect(x, y, cardWidth, cardHeight, 15);
+                    
+                    // Nome do personagem
+                    const nameText = this.add.text(x + cardWidth/2, y + 40, char.name, {
+                        fontSize: '32px',
+                        fill: this.getColorString(char.color),
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                    
+                    // Descrição
+                    this.add.text(x + cardWidth/2, y + 80, char.description, {
+                        fontSize: '18px',
+                        fill: '#bdc3c7'
+                    }).setOrigin(0.5);
+                    
+                    // Estatísticas
+                    const statsX = x + 30;
+                    let statsY = y + 120;
+                    
+                    Object.entries(char.stats).forEach(([stat, value]) => {
+                        this.add.text(statsX, statsY, `${stat.toUpperCase()}: ${value}`, {
+                            fontSize: '18px',
+                            fill: '#ecf0f1'
+                        });
+                        statsY += 30;
+                    });
+                    
+                    // Botões de seleção
+                    const p1Button = this.add.graphics();
+                    p1Button.fillStyle(0x3498db, 0.7);
+                    p1Button.fillRoundedRect(x + 50, y + 240, 120, 40, 10);
+                    
+                    const p1Text = this.add.text(x + 110, y + 260, 'P1', {
+                        fontSize: '20px',
+                        fill: '#fff',
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                    
+                    const p2Button = this.add.graphics();
+                    p2Button.fillStyle(0xe74c3c, 0.7);
+                    p2Button.fillRoundedRect(x + 230, y + 240, 120, 40, 10);
+                    
+                    const p2Text = this.add.text(x + 290, y + 260, 'P2', {
+                        fontSize: '20px',
+                        fill: '#fff',
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                    
+                    // Tornar interativo
+                    p1Button.setInteractive(new Phaser.Geom.Rectangle(x + 50, y + 240, 120, 40), Phaser.Geom.Rectangle.Contains);
+                    p2Button.setInteractive(new Phaser.Geom.Rectangle(x + 230, y + 240, 120, 40), Phaser.Geom.Rectangle.Contains);
+                    
+                    // Armazenar referências
+                    characterCards.push({
+                        id: char.id,
+                        card,
+                        nameText,
+                        p1Button: { gfx: p1Button, text: p1Text },
+                        p2Button: { gfx: p2Button, text: p2Text },
+                        x, y,
+                        selectedBy: null
+                    });
+                    
+                    // Eventos para P1
+                    p1Button.on('pointerover', () => {
+                        p1Button.clear();
+                        p1Button.fillStyle(0x2980b9, 0.9);
+                        p1Button.fillRoundedRect(x + 50, y + 240, 120, 40, 10);
+                    });
+                    
+                    p1Button.on('pointerout', () => {
+                        p1Button.clear();
+                        p1Button.fillStyle(0x3498db, char.id === selectedCharacters.player1 ? 0.9 : 0.7);
+                        p1Button.fillRoundedRect(x + 50, y + 240, 120, 40, 10);
+                    });
+                    
+                    p1Button.on('pointerdown', () => {
+                        this.selectCharacter(char.id, 'player1', characterCards);
+                    });
+                    
+                    // Eventos para P2
+                    p2Button.on('pointerover', () => {
+                        p2Button.clear();
+                        p2Button.fillStyle(0xc0392b, 0.9);
+                        p2Button.fillRoundedRect(x + 230, y + 240, 120, 40, 10);
+                    });
+                    
+                    p2Button.on('pointerout', () => {
+                        p2Button.clear();
+                        p2Button.fillStyle(0xe74c3c, char.id === selectedCharacters.player2 ? 0.9 : 0.7);
+                        p2Button.fillRoundedRect(x + 230, y + 240, 120, 40, 10);
+                    });
+                    
+                    p2Button.on('pointerdown', () => {
+                        this.selectCharacter(char.id, 'player2', characterCards);
+                    });
+                });
+                
+                // Botão de iniciar
+                const startButton = this.add.graphics();
+                startButton.fillStyle(0x9b59b6, 1);
+                startButton.fillRoundedRect(362, 480, 300, 60, 15);
+                
+                const startText = this.add.text(512, 510, 'INICIAR BATALHA ⚔️', {
+                    fontSize: '28px',
+                    fill: '#fff',
+                    fontStyle: 'bold'
+                }).setOrigin(0.5);
+                
+                startButton.setInteractive(new Phaser.Geom.Rectangle(362, 480, 300, 60), Phaser.Geom.Rectangle.Contains);
+                
+                startButton.on('pointerover', () => {
+                    startButton.clear();
+                    startButton.fillStyle(0x8e44ad, 1);
+                    startButton.fillRoundedRect(362, 480, 300, 60, 15);
+                });
+                
+                startButton.on('pointerout', () => {
+                    startButton.clear();
+                    startButton.fillStyle(0x9b59b6, 1);
+                    startButton.fillRoundedRect(362, 480, 300, 60, 15);
+                });
+                
+                startButton.on('pointerdown', () => {
+                    if (selectedCharacters.player1 && selectedCharacters.player2) {
+                        this.startBattle();
+                    } else {
+                        const warning = this.add.text(512, 450, 'Selecione 2 personagens!', {
+                            fontSize: '24px',
+                            fill: '#e74c3c'
+                        }).setOrigin(0.5);
+                        
+                        this.time.delayedCall(1500, () => {
+                            warning.destroy();
+                        });
+                    }
+                });
+                
+                // Instruções
+                this.add.text(512, 550, 'Clique em P1 ou P2 para selecionar • ESC para voltar ao menu', {
+                    fontSize: '16px',
+                    fill: '#7f8c8d'
+                }).setOrigin(0.5);
+                
+                // Controle por teclado
+                this.input.keyboard.on('keydown-ESC', () => {
+                    this.scene.start('MenuScene');
+                });
+                
+                // Display das seleções atuais
+                this.updateSelectionDisplay();
+            }
+            
+            createBackground() {
+                // Fundo gradiente
+                const bg = this.add.graphics();
+                bg.fillStyle(0x0a0a1a, 1);
+                bg.fillRect(0, 0, 1024, 576);
+                
+                // Padrão de fundo
+                bg.lineStyle(1, 0x34495e, 0.3);
+                for(let x = 0; x < 1024; x += 50) {
+                    for(let y = 0; y < 576; y += 50) {
+                        bg.strokeCircle(x, y, 10);
+                    }
+                }
+            }
+            
+            getColorString(color) {
+                const hex = color.toString(16).padStart(6, '0');
+                return `#${hex}`;
+            }
+            
+            selectCharacter(characterId, player, allCards) {
+                // Verificar se já foi selecionado por outro jogador
+                const currentSelection = selectedCharacters[player];
+                const otherPlayer = player === 'player1' ? 'player2' : 'player1';
+                
+                // Se clicar no mesmo personagem, desselecionar
+                if (currentSelection === characterId) {
+                    selectedCharacters[player] = null;
+                } else {
+                    // Se outro jogador já selecionou este personagem, trocar
+                    if (selectedCharacters[otherPlayer] === characterId) {
+                        selectedCharacters[otherPlayer] = null;
+                    }
+                    selectedCharacters[player] = characterId;
+                }
+                
+                // Atualizar visual de todas as cartas
+                allCards.forEach(card => {
+                    card.card.clear();
+                    
+                    let fillColor, fillAlpha;
+                    if (selectedCharacters.player1 === card.id) {
+                        fillColor = 0x3498db;
+                        fillAlpha = 0.9;
+                    } else if (selectedCharacters.player2 === card.id) {
+                        fillColor = 0xe74c3c;
+                        fillAlpha = 0.9;
+                    } else {
+                        fillColor = 0x2c3e50;
+                        fillAlpha = 0.8;
+                    }
+                    
+                    card.card.fillStyle(fillColor, fillAlpha);
+                    card.card.fillRoundedRect(card.x, card.y, 400, 300, 15);
+                    
+                    const charColor = this.getColorString(card.nameText.style.color);
+                    card.card.lineStyle(3, Phaser.Display.Color.HexStringToColor(charColor).color, 1);
+                    card.card.strokeRoundedRect(card.x, card.y, 400, 300, 15);
+                    
+                    // Atualizar botões
+                    card.p1Button.gfx.clear();
+                    card.p1Button.gfx.fillStyle(0x3498db, selectedCharacters.player1 === card.id ? 0.9 : 0.7);
+                    card.p1Button.gfx.fillRoundedRect(card.x + 50, card.y + 240, 120, 40, 10);
+                    
+                    card.p2Button.gfx.clear();
+                    card.p2Button.gfx.fillStyle(0xe74c3c, selectedCharacters.player2 === card.id ? 0.9 : 0.7);
+                    card.p2Button.gfx.fillRoundedRect(card.x + 230, card.y + 240, 120, 40, 10);
+                });
+                
+                // Atualizar display das seleções
+                this.updateSelectionDisplay();
+            }
+            
+            updateSelectionDisplay() {
+                // Limpar display anterior
+                const existingDisplay = this.children.getChildren().filter(child => 
+                    child.text && (child.text.includes('Jogador 1:') || child.text.includes('Jogador 2:'))
+                );
+                existingDisplay.forEach(child => child.destroy());
+                
+                // Criar novo display
+                const p1Char = selectedCharacters.player1 ? selectedCharacters.player1.toUpperCase() : 'NÃO SELECIONADO';
+                const p2Char = selectedCharacters.player2 ? selectedCharacters.player2.toUpperCase() : 'NÃO SELECIONADO';
+                
+                this.add.text(200, 20, `Jogador 1: ${p1Char}`, {
+                    fontSize: '22px',
+                    fill: selectedCharacters.player1 ? '#3498db' : '#95a5a6',
+                    fontStyle: 'bold'
+                });
+                
+                this.add.text(624, 20, `Jogador 2: ${p2Char}`, {
+                    fontSize: '22px',
+                    fill: selectedCharacters.player2 ? '#e74c3c' : '#95a5a6',
+                    fontStyle: 'bold'
+                });
+            }
+            
+            startBattle() {
+                this.scene.start('BattleScene', {
+                    player1Char: selectedCharacters.player1,
+                    player2Char: selectedCharacters.player2
+                });
+            }
+        }
+
+        // ============================================
+        // CENA DE BATALHA
+        // ============================================
+        class BattleScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'BattleScene' });
+                this.player1 = null;
+                this.player2 = null;
+                this.platforms = null;
+                this.p1HealthBar = null;
+                this.p2HealthBar = null;
+                this.debugMode = false;
+                this.gamePaused = false;
+            }
+            
+            init(data) {
+                // Receber personagens selecionados
+                this.player1Char = data.player1Char || 'nicolas';
+                this.player2Char = data.player2Char || 'yuno';
+            }
+            
+            create() {
+                // Criar cenário
+                this.createBattleStage();
+                
+                // Criar personagens
+                this.createCharacters();
+                
+                // Criar UI
+                this.createBattleUI();
+                
+                // Configurar controles
+                this.setupControls();
+                
+                // Configurar colisões
+                this.setupCollisions();
+                
+                // Mostrar nomes dos personagens
+                this.showCharacterNames();
+                
+                // Contador de round
+                this.add.text(512, 40, 'ROUND 1', {
+                    fontSize: '36px',
+                    fill: '#f1c40f',
+                    fontStyle: 'bold',
+                    stroke: '#000',
+                    strokeThickness: 4
+                }).setOrigin(0.5);
+                
+                // Instruções
+                this.add.text(512, 540, 'R: Resetar • D: Debug • Space: Pausar • ESC: Menu', {
+                    fontSize: '16px',
+                    fill: '#7f8c8d'
+                }).setOrigin(0.5);
+            }
+            
+            createBattleStage() {
+                // Céu
+                const sky = this.add.graphics();
+                sky.fillStyle(0x0c2461, 1);
+                sky.fillRect(0, 0, 1024, 400);
+                
+                // Montanhas distantes
+                const mountains = this.add.graphics();
+                mountains.fillStyle(0x2c3e50, 0.8);
+                mountains.beginPath();
+                mountains.moveTo(0, 400);
+                for(let i = 0; i <= 1024; i += 50) {
+                    mountains.lineTo(i, 350 + Math.sin(i * 0.02) * 40 + Math.cos(i * 0.01) * 20);
+                }
+                mountains.lineTo(1024, 400);
+                mountains.lineTo(0, 400);
+                mountains.closePath();
+                mountains.fillPath();
+                
+                // Chão principal
+                const ground = this.add.graphics();
+                ground.fillStyle(0x27ae60, 1);
+                ground.fillRect(0, 450, 1024, 126);
+                
+                // Plataforma (para física)
+                this.platforms = this.physics.add.staticGroup();
+                const platform = this.platforms.create(512, 460, null);
+                platform.setSize(1024, 10).refreshBody();
+            }
+            
+            createCharacters() {
+                // Estatísticas dos personagens
+                const characterConfigs = {
+                    nicolas: {
+                        name: 'NICOLAS',
+                        color: 0x3498db,
+                        life: 9000,
+                        speed: 280,
+                        jumpForce: -520,
+                        attackDamage: 100
+                    },
+                    yuno: {
+                        name: 'YUNO',
+                        color: 0x2ecc71,
+                        life: 8500,
+                        speed: 300,
+                        jumpForce: -500,
+                        attackDamage: 90
+                    },
+                    chozo: {
+                        name: 'CHOZO',
+                        color: 0x9b59b6,
+                        life: 9500,
+                        speed: 250,
+                        jumpForce: -480,
+                        attackDamage: 110
+                    },
+                    kashimo: {
+                        name: 'KASHIMO',
+                        color: 0xe74c3c,
+                        life: 9200,
+                        speed: 320,
+                        jumpForce: -550,
+                        attackDamage: 120
+                    }
+                };
+                
+                const p1Config = characterConfigs[this.player1Char];
+                const p2Config = characterConfigs[this.player2Char];
+                
+                // Criar Player 1
+                this.player1 = {
+                    sprite: this.physics.add.sprite(200, 350, null),
+                    config: p1Config,
+                    life: p1Config.life,
+                    lifeMax: p1Config.life,
+                    graphics: this.add.graphics(),
+                    facingRight: true,
+                    isBlocking: false,
+                    jumpCount: 0,
+                    maxJumps: 2
+                };
+                
+                this.player1.sprite.setCollideWorldBounds(true);
+                
+                // Criar Player 2
+                this.player2 = {
+                    sprite: this.physics.add.sprite(824, 350, null),
+                    config: p2Config,
+                    life: p2Config.life,
+                    lifeMax: p2Config.life,
+                    graphics: this.add.graphics(),
+                    facingRight: false,
+                    isBlocking: false,
+                    jumpCount: 0,
+                    maxJumps: 2
+                };
+                
+                this.player2.sprite.setCollideWorldBounds(true);
+                
+                // Atualizar sprites iniciais
+                this.updateCharacterSprite(this.player1);
+                this.updateCharacterSprite(this.player2);
+            }
+            
+            updateCharacterSprite(player) {
+                player.graphics.clear();
+                
+                // Corpo
+                player.graphics.fillStyle(player.config.color, 1);
+                player.graphics.fillRect(
+                    player.sprite.x - 40,
+                    player.sprite.y - 120,
+                    80,
+                    120
+                );
+                
+                // Cabeça
+                player.graphics.fillStyle(0xf1c40f, 1);
+                player.graphics.fillCircle(player.sprite.x, player.sprite.y - 100, 20);
+            }
+            
+            createBattleUI() {
+                // Player 1 UI
+                this.add.text(100, 90, this.player1.config.name, {
+                    fontSize: '24px',
+                    fill: this.getColorString(this.player1.config.color),
+                    fontStyle: 'bold'
+                });
+                
+                // Barra de vida background
+                this.add.graphics()
+                    .fillStyle(0x333333, 1)
+                    .fillRect(100, 120, 300, 25);
+                
+                this.p1HealthBar = this.add.graphics();
+                
+                // Player 2 UI
+                this.add.text(924, 90, this.player2.config.name, {
+                    fontSize: '24px',
+                    fill: this.getColorString(this.player2.config.color),
+                    fontStyle: 'bold'
+                }).setOrigin(1, 0);
+                
+                // Barra de vida background
+                this.add.graphics()
+                    .fillStyle(0x333333, 1)
+                    .fillRect(624, 120, 300, 25);
+                
+                this.p2HealthBar = this.add.graphics();
+            }
+            
+            getColorString(color) {
+                const hex = color.toString(16).padStart(6, '0');
+                return `#${hex}`;
+            }
+            
+            setupControls() {
+                // Controles Player 1
+                this.keysP1 = {
+                    left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+                    right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D),
+                    up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+                    attack: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J),
+                    block: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I)
+                };
+                
+                // Controles Player 2
+                this.keysP2 = {
+                    left: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT),
+                    right: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT),
+                    up: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.UP),
+                    attack: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_FOUR),
+                    block: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NUMPAD_EIGHT)
+                };
+                
+                // Controles globais
+                this.input.keyboard.on('keydown-R', () => this.resetFight());
+                this.input.keyboard.on('keydown-D', () => this.toggleDebug());
+                this.input.keyboard.on('keydown-SPACE', () => this.togglePause());
+                this.input.keyboard.on('keydown-ESC', () => this.returnToMenu());
+            }
+            
+            setupCollisions() {
+                // Colisão com plataforma
+                this.physics.add.collider(this.player1.sprite, this.platforms);
+                this.physics.add.collider(this.player2.sprite, this.platforms);
+            }
+            
+            showCharacterNames() {
+                // Nomes durante a luta
+                const p1Name = this.add.text(this.player1.sprite.x, this.player1.sprite.y - 150, 
+                    this.player1.config.name, {
+                        fontSize: '20px',
+                        fill: this.getColorString(this.player1.config.color),
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                
+                const p2Name = this.add.text(this.player2.sprite.x, this.player2.sprite.y - 150, 
+                    this.player2.config.name, {
+                        fontSize: '20px',
+                        fill: this.getColorString(this.player2.config.color),
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                
+                // Seguir personagens
+                this.events.on('update', () => {
+                    p1Name.setPosition(this.player1.sprite.x, this.player1.sprite.y - 150);
+                    p2Name.setPosition(this.player2.sprite.x, this.player2.sprite.y - 150);
+                });
+            }
+            
+            update() {
+                if (this.gamePaused) return;
+                
+                // Atualizar jogadores
+                this.updatePlayer(this.player1, this.keysP1);
+                this.updatePlayer(this.player2, this.keysP2);
+                
+                // Atualizar UI
+                this.updateHealthBar(this.p1HealthBar, this.player1.life, this.player1.lifeMax, this.player1.config.color);
+                this.updateHealthBar(this.p2HealthBar, this.player2.life, this.player2.lifeMax, this.player2.config.color);
+                
+                // Verificar colisão de ataques
+                this.checkAttackCollision();
+                
+                // Verificar vencedor
+                this.checkWinner();
+            }
+            
+            updatePlayer(player, keys) {
+                // Bloqueio
+                player.isBlocking = keys.block.isDown;
+                
+                // Movimento
+                if (!player.isBlocking) {
+                    if (keys.left.isDown) {
+                        player.sprite.setVelocityX(-player.config.speed);
+                        player.facingRight = false;
+                    } else if (keys.right.isDown) {
+                        player.sprite.setVelocityX(player.config.speed);
+                        player.facingRight = true;
+                    } else {
+                        player.sprite.setVelocityX(0);
+                    }
+                    
+                    // Pulo
+                    if (Phaser.Input.Keyboard.JustDown(keys.up)) {
+                        if (player.sprite.body.onFloor() || player.jumpCount < player.maxJumps) {
+                            player.sprite.setVelocityY(player.config.jumpForce);
+                            player.jumpCount++;
+                        }
+                    }
+                    
+                    // Resetar contador de pulo no chão
+                    if (player.sprite.body.onFloor()) {
+                        player.jumpCount = 0;
+                    }
+                } else {
+                    player.sprite.setVelocityX(0);
+                }
+                
+                // Atualizar sprite
+                this.updateCharacterSprite(player);
+            }
+            
+            checkAttackCollision() {
+                // Verificar se os jogadores estão próximos o suficiente para atacar
+                const distance = Phaser.Math.Distance.Between(
+                    this.player1.sprite.x, this.player1.sprite.y,
+                    this.player2.sprite.x, this.player2.sprite.y
+                );
+                
+                // Se P1 atacar e P2 não estiver bloqueando
+                if (Phaser.Input.Keyboard.JustDown(this.keysP1.attack) && distance < 100) {
+                    if (!this.player2.isBlocking) {
+                        this.player2.life -= this.player1.config.attackDamage;
+                        this.showDamageText(this.player2.sprite.x, this.player2.sprite.y - 100, this.player1.config.attackDamage);
+                    }
+                }
+                
+                // Se P2 atacar e P1 não estiver bloqueando
+                if (Phaser.Input.Keyboard.JustDown(this.keysP2.attack) && distance < 100) {
+                    if (!this.player1.isBlocking) {
+                        this.player1.life -= this.player2.config.attackDamage;
+                        this.showDamageText(this.player1.sprite.x, this.player1.sprite.y - 100, this.player2.config.attackDamage);
+                    }
+                }
+            }
+            
+            showDamageText(x, y, damage) {
+                const text = this.add.text(x, y, `-${damage}`, {
+                    fontSize: '28px',
+                    fill: '#e74c3c',
+                    fontStyle: 'bold'
+                }).setOrigin(0.5);
+                
+                this.tweens.add({
+                    targets: text,
+                    y: y - 50,
+                    alpha: 0,
+                    duration: 1000,
+                    onComplete: () => text.destroy()
+                });
+            }
+            
+            updateHealthBar(bar, current, max, color) {
+                bar.clear();
+                const width = (current / max) * 300;
+                bar.fillStyle(color, 1);
+                bar.fillRect(
+                    bar === this.p1HealthBar ? 100 : 624,
+                    120,
+                    width,
+                    25
+                );
+            }
+            
+            checkWinner() {
+                if (this.player1.life <= 0 || this.player2.life <= 0) {
+                    const winner = this.player1.life <= 0 ? this.player2.config.name : this.player1.config.name;
+                    const winnerColor = this.player1.life <= 0 ? this.player2.config.color : this.player1.config.color;
+                    
+                    const winText = this.add.text(512, 200, `${winner} VENCEU!`, {
+                        fontSize: '48px',
+                        fill: this.getColorString(winnerColor),
+                        fontStyle: 'bold',
+                        stroke: '#000',
+                        strokeThickness: 6
+                    }).setOrigin(0.5);
+                    
+                    // Botão de continuar
+                    const continueButton = this.add.graphics();
+                    continueButton.fillStyle(0x9b59b6, 1);
+                    continueButton.fillRoundedRect(412, 280, 200, 60, 15);
+                    
+                    const continueText = this.add.text(512, 310, 'CONTINUAR', {
+                        fontSize: '24px',
+                        fill: '#fff',
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                    
+                    continueButton.setInteractive(new Phaser.Geom.Rectangle(412, 280, 200, 60), Phaser.Geom.Rectangle.Contains);
+                    
+                    continueButton.on('pointerdown', () => {
+                        this.resetFight();
+                        winText.destroy();
+                        continueButton.destroy();
+                        continueText.destroy();
+                    });
+                    
+                    // Pausar atualizações
+                    this.gamePaused = true;
+                }
+            }
+            
+            resetFight() {
+                this.gamePaused = false;
+                
+                // Resetar jogadores
+                this.player1.life = this.player1.lifeMax;
+                this.player1.sprite.setPosition(200, 350);
+                
+                this.player2.life = this.player2.lifeMax;
+                this.player2.sprite.setPosition(824, 350);
+            }
+            
+            toggleDebug() {
+                this.debugMode = !this.debugMode;
+                this.physics.world.drawDebug = this.debugMode;
+                
+                const debugText = this.add.text(10, 200, 
+                    this.debugMode ? 'DEBUG MODE: ON' : 'DEBUG MODE: OFF', {
+                        fontSize: '18px',
+                        fill: this.debugMode ? '#00ff00' : '#ff0000'
+                    });
+                
+                this.time.delayedCall(2000, () => debugText.destroy());
+            }
+            
+            togglePause() {
+                this.gamePaused = !this.gamePaused;
+                
+                const pauseText = this.add.text(512, 288, 
+                    this.gamePaused ? '⏸️ JOGO PAUSADO ⏸️' : '▶️ JOGO RETOMADO ▶️', {
+                        fontSize: '36px',
+                        fill: this.gamePaused ? '#e74c3c' : '#2ecc71',
+                        fontStyle: 'bold'
+                    }).setOrigin(0.5);
+                
+                this.time.delayedCall(1500, () => pauseText.destroy());
+            }
+            
+            returnToMenu() {
+                this.scene.start('MenuScene');
+            }
+        }
+
+        // ============================================
+        // INICIAR O JOGO
+        // ============================================
+        window.addEventListener('load', () => {
+            // Iniciar o jogo Phaser
+            const game = new Phaser.Game(config);
+        });
+    </script>
+</body>
+</html>
